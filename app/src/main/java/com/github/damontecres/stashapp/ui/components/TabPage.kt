@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -56,6 +58,9 @@ import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+/** Whether a grid shown now should take focus on its first item */
+val LocalFocusFirstItem = compositionLocalOf { false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabPage(
@@ -70,18 +75,29 @@ fun TabPage(
     val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     val rememberTabKey = context.getString(R.string.pref_key_ui_remember_tab) + ".${dataType.name}"
 
+    // Performer and studio pages open on their scenes
+    val defaultTabIndex =
+        if (dataType == DataType.PERFORMER || dataType == DataType.STUDIO) {
+            tabs.indexOfFirst { it.type == TabType.SCENES }.coerceAtLeast(0)
+        } else {
+            0
+        }
     var selectedTabIndex by rememberSaveable {
         mutableIntStateOf(
             if (rememberTab) {
                 preferences.getInt(
                     rememberTabKey,
-                    0,
+                    defaultTabIndex,
                 )
             } else {
-                0
+                defaultTabIndex
             },
         )
     }
+    // Only the tab the page opened on takes focus, not ones passed over in the tab row
+    val openingTabIndex = rememberSaveable { selectedTabIndex }
+    var leftOpeningTab by rememberSaveable { mutableStateOf(false) }
+    if (selectedTabIndex != openingTabIndex) leftOpeningTab = true
     // A remembered tab may no longer exist
     if (tabs.isNotEmpty() && selectedTabIndex >= tabs.size) selectedTabIndex = 0
     val tabRowFocusRequester = remember { FocusRequester() }
@@ -188,8 +204,10 @@ fun TabPage(
         }
         if (tabs.isNotEmpty()) {
 //            Log.i("Tabs", "resolvedTabIndex=$resolvedTabIndex")
-            tabs[resolvedTabIndex].content(this) { columns, position ->
-                showTabRowRaw = position < columns
+            CompositionLocalProvider(LocalFocusFirstItem provides !leftOpeningTab) {
+                tabs[resolvedTabIndex].content(this) { columns, position ->
+                    showTabRowRaw = position < columns
+                }
             }
         }
     }
@@ -274,11 +292,12 @@ fun StashGridTab(
         viewModel.setFilter(server, initialFilter, composeUiConfig.cardSettings.columns)
     }
     val pager by viewModel.pager.observeAsState()
+    val focusFirstItem = LocalFocusFirstItem.current
     pager?.let { newPager ->
         StashGridControls(
             server = server,
             pager = newPager,
-            initialPosition = -1,
+            initialPosition = if (focusFirstItem) 0 else -1,
             itemOnClick = itemOnClick,
             longClicker = longClicker,
             filterUiMode = FilterUiMode.CREATE_FILTER,
@@ -299,7 +318,7 @@ fun StashGridTab(
             onSubToggleCheck = onSubToggleCheck,
             subToggleChecked = subToggleChecked,
             subToggleEnabled = subToggleEnabled,
-            requestFocus = false,
+            requestFocus = focusFirstItem,
             cardContext = cardContext,
             ghosts = ghosts,
         )
