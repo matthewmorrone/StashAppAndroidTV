@@ -76,6 +76,7 @@ enum PlaybackFinishBehavior {
   DO_NOTHING = 0;
   REPEAT = 1;
   GO_BACK = 2;
+  PLAY_NEXT = 3;
 }
 
 enum StreamChoice{

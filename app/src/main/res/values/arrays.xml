@@ -9,10 +9,12 @@
     <string name="playback_finished_do_nothing">Do nothing</string>
     <string name="playback_finished_repeat">Repeat scene</string>
     <string name="playback_finished_return">Return to scene details</string>
+    <string name="playback_finished_next">Play next in list</string>
     <string-array name="playback_finished_behavior_options">
         <item>@string/playback_finished_do_nothing</item>
         <item>@string/playback_finished_repeat</item>
         <item>@string/playback_finished_return</item>
+        <item>@string/playback_finished_next</item>
     </string-array>
 
     <string name="card_size_extra_small">Extra small</string>

@@ -43,6 +43,7 @@ import com.github.damontecres.stashapp.api.fragment.StashData
 import com.github.damontecres.stashapp.navigation.Destination
 import com.github.damontecres.stashapp.navigation.FilterAndPosition
 import com.github.damontecres.stashapp.playback.PlaybackMode
+import com.github.damontecres.stashapp.playback.SceneListContext
 import com.github.damontecres.stashapp.ui.tryRequestFocus
 import com.github.damontecres.stashapp.util.StashServer
 import com.github.damontecres.stashapp.util.resume_position
@@ -232,6 +233,7 @@ fun getPlayDestinationForItem(
     item: Any?,
     filterAndPosition: FilterAndPosition?,
 ): Destination? {
+    SceneListContext.remember(item, filterAndPosition)
     val destination =
         when (item) {
             is SlimSceneData -> {

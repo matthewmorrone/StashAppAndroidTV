@@ -1165,7 +1165,8 @@ fun Player.setupFinishedBehavior(
             )
         }
 
-        PlaybackFinishBehavior.DO_NOTHING -> {
+        // The following scenes are queued in the player, so it only ends after the last one
+        PlaybackFinishBehavior.DO_NOTHING, PlaybackFinishBehavior.PLAY_NEXT -> {
             StashExoPlayer.addListener(
                 object :
                     Player.Listener {

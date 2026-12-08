@@ -20,6 +20,7 @@ import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.navigation.Destination
 import com.github.damontecres.stashapp.navigation.FilterAndPosition
 import com.github.damontecres.stashapp.navigation.NavigationManagerCompose
+import com.github.damontecres.stashapp.playback.SceneListContext
 import com.github.damontecres.stashapp.proto.StashPreferences
 import com.github.damontecres.stashapp.suppliers.FilterArgs
 import com.github.damontecres.stashapp.ui.ComposeUiConfig
@@ -63,6 +64,7 @@ fun ApplicationContent(
 
     val itemOnClick =
         ItemOnClicker { item: Any, filterAndPosition ->
+            SceneListContext.remember(item, filterAndPosition)
             when (item) {
                 is FilterArgs -> {
                     navigationManager.navigate(
