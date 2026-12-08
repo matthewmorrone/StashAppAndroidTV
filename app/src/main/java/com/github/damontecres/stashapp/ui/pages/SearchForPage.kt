@@ -61,6 +61,7 @@ import com.github.damontecres.stashapp.util.MutationEngine
 import com.github.damontecres.stashapp.util.QueryEngine
 import com.github.damontecres.stashapp.util.StashCoroutineExceptionHandler
 import com.github.damontecres.stashapp.util.StashServer
+import com.github.damontecres.stashapp.util.fetchSkippingMissing
 import com.github.damontecres.stashapp.util.isNotNullOrBlank
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -258,23 +259,23 @@ fun SearchForPage(
                     recent =
                         when (dataType) {
                             DataType.PERFORMER -> {
-                                queryEngine.findPerformers(performerIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findPerformers(performerIds = it) }
                             }
 
                             DataType.TAG -> {
-                                queryEngine.getTags(mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.getTags(it) }
                             }
 
                             DataType.STUDIO -> {
-                                queryEngine.findStudios(studioIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findStudios(studioIds = it) }
                             }
 
                             DataType.GALLERY -> {
-                                queryEngine.findGalleries(galleryIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findGalleries(galleryIds = it) }
                             }
 
                             DataType.GROUP -> {
-                                queryEngine.findGroups(groupIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findGroups(groupIds = it) }
                             }
 
                             else -> {
