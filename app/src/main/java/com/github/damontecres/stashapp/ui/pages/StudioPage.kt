@@ -45,7 +45,7 @@ import com.github.damontecres.stashapp.ui.components.StashGridTab
 import com.github.damontecres.stashapp.ui.components.TabPage
 import com.github.damontecres.stashapp.ui.components.TabProvider
 import com.github.damontecres.stashapp.ui.components.TableRow
-import com.github.damontecres.stashapp.ui.components.ghost.GhostScenesTab
+import com.github.damontecres.stashapp.ui.components.ghost.rememberGhostLayer
 import com.github.damontecres.stashapp.ui.components.scene.AddRemove
 import com.github.damontecres.stashapp.ui.components.tabFindFilter
 import com.github.damontecres.stashapp.ui.filterArgsSaver
@@ -234,6 +234,14 @@ fun StudioPage(
                         subToggleEnabled = subToggleEnabled,
                         composeUiConfig = uiConfig,
                         onFilterChange = { scenesFilter = it },
+                        ghosts =
+                            rememberGhostLayer(
+                                server,
+                                "studio",
+                                studio.id,
+                                if (scenesSubTags) -1 else 0,
+                                scenesFilter,
+                            ),
                     )
                 }
             }
@@ -466,10 +474,7 @@ fun StudioPage(
                 groupsTab,
                 markersTab,
                 subStudiosTab,
-                TabProvider("Missing", TabType.MISSING) {
-                    GhostScenesTab(server, "studio", studio.id, uiConfig)
-                },
-            ).filter { it.type == TabType.MISSING || it.type in uiTabs }
+            ).filter { it.type in uiTabs }
         val title = AnnotatedString(studio.name)
         LaunchedEffect(title) { onUpdateTitle?.invoke(title) }
         TabPage(

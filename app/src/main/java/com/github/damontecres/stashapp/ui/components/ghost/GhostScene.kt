@@ -8,6 +8,8 @@ data class GhostScene(
     val studio: String?,
     val image: String?,
     val state: GhostState,
+    /** How many library scenes come before this one in the grid */
+    val position: Int,
 )
 
 enum class GhostState {
@@ -16,16 +18,55 @@ enum class GhostState {
     FAILED,
 }
 
-data class GhostPage(
+data class GhostList(
     val scenes: List<GhostScene>,
-    val nextPage: Int?,
     val error: String?,
 )
 
-fun parseGhostPage(raw: Any?): GhostPage {
+/** What one cell of a grid with ghosts mixed in holds */
+sealed interface GridSlot {
+    data class Owned(
+        val index: Int,
+    ) : GridSlot
+
+    data class Ghost(
+        val index: Int,
+    ) : GridSlot
+}
+
+/**
+ * Ghost `i` sits after `positions[i]` library items and the `i` ghosts before it.
+ *
+ * @param positions ascending
+ */
+fun gridSlot(
+    positions: List<Int>,
+    index: Int,
+): GridSlot {
+    var low = 0
+    var high = positions.size
+    // Find the number of ghosts in cells before this one
+    while (low < high) {
+        val mid = (low + high) / 2
+        if (positions[mid] + mid < index) low = mid + 1 else high = mid
+    }
+    return if (low < positions.size && positions[low] + low == index) {
+        GridSlot.Ghost(low)
+    } else {
+        GridSlot.Owned(index - low)
+    }
+}
+
+/** The grid cell showing the library item at [ownedIndex] */
+fun gridIndexOf(
+    positions: List<Int>,
+    ownedIndex: Int,
+): Int = ownedIndex + positions.count { it <= ownedIndex }
+
+fun parseGhostList(raw: Any?): GhostList {
     val map =
         raw as? Map<*, *>
-            ?: return GhostPage(listOf(), null, "No answer from the ghost-scenes plugin")
+            ?: return GhostList(listOf(), "No answer from the ghost-scenes plugin")
     val scenes =
         (map["scenes"] as? List<*>).orEmpty().mapNotNull { item ->
             val scene = item as? Map<*, *> ?: return@mapNotNull null
@@ -40,7 +81,8 @@ fun parseGhostPage(raw: Any?): GhostPage {
                     GhostState.entries.firstOrNull {
                         it.name.equals(scene["state"] as? String, ignoreCase = true)
                     } ?: GhostState.MISSING,
+                position = (scene["position"] as? Number)?.toInt() ?: 0,
             )
         }
-    return GhostPage(scenes, (map["nextPage"] as? Number)?.toInt(), map["error"] as? String)
+    return GhostList(scenes.sortedBy { it.position }, map["error"] as? String)
 }

@@ -110,6 +110,13 @@ configure<ApplicationExtension> {
                 signingConfig = signingConfigs.getByName("ci")
             }
         }
+        create("optimized") {
+            // The debug app (same id) without the debug slowdown
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         debug {
             isMinifyEnabled = false
             isDebuggable = true

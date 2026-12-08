@@ -47,6 +47,7 @@ import com.github.damontecres.stashapp.ui.FilterViewModel
 import com.github.damontecres.stashapp.ui.LocalGlobalContext
 import com.github.damontecres.stashapp.ui.cards.CardContext
 import com.github.damontecres.stashapp.ui.compat.isTvDevice
+import com.github.damontecres.stashapp.ui.components.ghost.GhostLayer
 import com.github.damontecres.stashapp.ui.filterArgsSaver
 import com.github.damontecres.stashapp.ui.tryRequestFocus
 import com.github.damontecres.stashapp.ui.util.OneTimeLaunchedEffect
@@ -81,12 +82,15 @@ fun TabPage(
             },
         )
     }
+    // A remembered tab may no longer exist
+    if (tabs.isNotEmpty() && selectedTabIndex >= tabs.size) selectedTabIndex = 0
     val tabRowFocusRequester = remember { FocusRequester() }
     var showTabRowRaw by rememberSaveable { mutableStateOf(true) }
     val showTabRow by remember { derivedStateOf { showTabRowRaw } }
     val focusRequesters = remember { List(tabs.size) { FocusRequester() } }
 
     var resolvedTabIndex by remember { mutableIntStateOf(selectedTabIndex) }
+    if (tabs.isNotEmpty() && resolvedTabIndex >= tabs.size) resolvedTabIndex = 0
     LaunchedEffect(selectedTabIndex) {
         // Add a slight delay so if scrolling quickly through tabs, can skip rending the skipped tabs
         delay(200.milliseconds)
@@ -207,6 +211,7 @@ fun createTabFunc(
     itemOnClick: ItemOnClicker<Any>,
     longClicker: LongClicker<Any>,
     composeUiConfig: ComposeUiConfig,
+    ghosts: (@Composable (FilterArgs) -> GhostLayer?)? = null,
 ): (initialFilter: FilterArgs) -> TabProvider =
     { initialFilter ->
         val name =
@@ -240,6 +245,7 @@ fun createTabFunc(
                 onFilterChange = {
                     filter = it
                 },
+                ghosts = if (initialFilter.dataType == DataType.SCENE) ghosts?.invoke(filter) else null,
             )
         }
     }
@@ -261,6 +267,7 @@ fun StashGridTab(
     subToggleChecked: Boolean = false,
     subToggleEnabled: Boolean = true,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    ghosts: GhostLayer? = null,
 ) {
     val navigationManager = LocalGlobalContext.current.navigationManager
     LaunchedEffect(server, initialFilter) {
@@ -294,6 +301,7 @@ fun StashGridTab(
             subToggleEnabled = subToggleEnabled,
             requestFocus = false,
             cardContext = cardContext,
+            ghosts = ghosts,
         )
     }
 }
