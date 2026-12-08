@@ -1,6 +1,7 @@
 package com.github.damontecres.stashapp.ui.components.ghost
 
 import android.content.Context
+import android.text.format.Formatter
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.github.damontecres.stashapp.api.RunPluginOperationMutation
@@ -21,6 +23,10 @@ import com.github.damontecres.stashapp.presenters.ScenePresenter
 import com.github.damontecres.stashapp.suppliers.FilterArgs
 import com.github.damontecres.stashapp.ui.ComposeUiConfig
 import com.github.damontecres.stashapp.ui.cards.RootCard
+import com.github.damontecres.stashapp.ui.components.DialogItem
+import com.github.damontecres.stashapp.ui.components.DialogItemDivider
+import com.github.damontecres.stashapp.ui.components.DialogItemEntry
+import com.github.damontecres.stashapp.ui.components.DialogPopup
 import com.github.damontecres.stashapp.util.MutationEngine
 import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.CancellationException
@@ -83,30 +89,108 @@ fun rememberGhostLayer(
             Log.w(TAG, "Could not list missing scenes for $kind $localId", ex)
         }
     }
+    var selected by remember { mutableStateOf<GhostScene?>(null) }
+    selected?.let { scene ->
+        GhostDialog(
+            server = server,
+            scene = scene,
+            onDismissRequest = { selected = null },
+            onPick = { release ->
+                scope.launch {
+                    val state = request(server, context, scene, release)
+                    if (state != null) {
+                        scenes = scenes.map { if (it.id == scene.id) it.copy(state = state) else it }
+                    }
+                }
+            },
+        )
+    }
+
     // A search only covers the library
     if (scenes.isEmpty() || !filter.findFilter?.q.isNullOrBlank()) {
         return null
     }
-    return GhostLayer(scenes) { scene ->
-        scope.launch {
-            val state = request(server, context, scene)
-            if (state != null) {
-                scenes = scenes.map { if (it.id == scene.id) it.copy(state = state) else it }
+    return GhostLayer(scenes) { selected = it }
+}
+
+/** What the scene is, and the torrents that could be it */
+@Composable
+private fun GhostDialog(
+    server: StashServer,
+    scene: GhostScene,
+    onDismissRequest: () -> Unit,
+    onPick: (GhostRelease) -> Unit,
+) {
+    val context = LocalContext.current
+    var details by remember(scene.id) { mutableStateOf<GhostDetails?>(null) }
+    LaunchedEffect(scene.id) {
+        details =
+            try {
+                parseGhostDetails(runOperation(server, mapOf("op" to "details", "stashDbId" to scene.id)))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.e(TAG, "Error getting details for ${scene.id}", ex)
+                GhostDetails("", null, listOf(), ex.localizedMessage ?: "Request failed")
             }
-        }
     }
+    val items =
+        buildList<DialogItemEntry> {
+            val found = details
+            if (found == null) {
+                add(DialogItem(headlineContent = { Text("Searching…") }, onClick = {}))
+                return@buildList
+            }
+            add(
+                DialogItem(
+                    headlineContent = { Text(found.summary) },
+                    supportingContent = found.description?.let { { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) } },
+                    onClick = {},
+                    enabled = false,
+                ),
+            )
+            add(DialogItemDivider)
+            found.releases.forEach { release ->
+                val info =
+                    listOfNotNull(
+                        Formatter.formatShortFileSize(context, release.size),
+                        "${release.seeders} seeders",
+                        "may be a different scene".takeUnless { release.match },
+                    ).joinToString(" · ")
+                add(
+                    DialogItem(
+                        headlineContent = { Text(release.title) },
+                        supportingContent = { Text(info) },
+                        onClick = { onPick(release) },
+                        enabled = release.seeders > 0,
+                    ),
+                )
+            }
+            if (found.releases.isEmpty()) {
+                add(DialogItem(headlineContent = { Text(found.error ?: "Not on your tracker") }, onClick = {}))
+            }
+            add(DialogItem(headlineContent = { Text("Close") }, onClick = {}))
+        }
+    DialogPopup(
+        showDialog = true,
+        title = scene.title,
+        dialogItems = items,
+        onDismissRequest = onDismissRequest,
+        waitToLoad = false,
+    )
 }
 
 private suspend fun request(
     server: StashServer,
     context: Context,
     scene: GhostScene,
+    release: GhostRelease,
 ): GhostState? {
-    Toast.makeText(context, "Looking for ${scene.title}…", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Starting ${release.title}…", Toast.LENGTH_SHORT).show()
     var state: GhostState? = null
     val text =
         try {
-            val result = runOperation(server, mapOf("op" to "request", "stashDbId" to scene.id)) as? Map<*, *>
+            val result = runOperation(server, mapOf("op" to "request", "stashDbId" to scene.id, "release" to release.key)) as? Map<*, *>
             if (result?.get("state") in setOf("requested", "downloading")) {
                 state = GhostState.DOWNLOADING
             }

@@ -86,3 +86,51 @@ fun parseGhostList(raw: Any?): GhostList {
         }
     return GhostList(scenes.sortedBy { it.position }, map["error"] as? String)
 }
+
+data class GhostRelease(
+    val key: String,
+    val title: String,
+    val size: Long,
+    val seeders: Int,
+    /** Whether the torrent's name contains the scene's title */
+    val match: Boolean,
+)
+
+data class GhostDetails(
+    /** Date, studio, length and performers */
+    val summary: String,
+    val description: String?,
+    val releases: List<GhostRelease>,
+    val error: String?,
+)
+
+fun parseGhostDetails(raw: Any?): GhostDetails {
+    val map =
+        raw as? Map<*, *>
+            ?: return GhostDetails("", null, listOf(), "No answer from the ghost-scenes plugin")
+    val seconds = (map["duration"] as? Number)?.toInt()
+    val line =
+        listOfNotNull(
+            map["date"] as? String,
+            map["studio"] as? String,
+            seconds?.let { "${(it + 30) / 60} min" },
+        ).joinToString(" · ")
+    val performers = (map["performers"] as? List<*>).orEmpty().filterIsInstance<String>().joinToString(", ")
+    val releases =
+        (map["releases"] as? List<*>).orEmpty().mapNotNull { item ->
+            val release = item as? Map<*, *> ?: return@mapNotNull null
+            GhostRelease(
+                key = release["key"] as? String ?: return@mapNotNull null,
+                title = release["title"] as? String ?: "",
+                size = (release["size"] as? Number)?.toLong() ?: 0,
+                seeders = (release["seeders"] as? Number)?.toInt() ?: 0,
+                match = release["match"] == true,
+            )
+        }
+    return GhostDetails(
+        listOf(line, performers).filter { it.isNotEmpty() }.joinToString("\n"),
+        (map["description"] as? String)?.ifBlank { null },
+        releases,
+        map["error"] as? String,
+    )
+}

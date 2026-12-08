@@ -1,10 +1,12 @@
 package com.github.damontecres.stashapp
 
+import com.github.damontecres.stashapp.ui.components.ghost.GhostRelease
 import com.github.damontecres.stashapp.ui.components.ghost.GhostScene
 import com.github.damontecres.stashapp.ui.components.ghost.GhostState
 import com.github.damontecres.stashapp.ui.components.ghost.GridSlot
 import com.github.damontecres.stashapp.ui.components.ghost.gridIndexOf
 import com.github.damontecres.stashapp.ui.components.ghost.gridSlot
+import com.github.damontecres.stashapp.ui.components.ghost.parseGhostDetails
 import com.github.damontecres.stashapp.ui.components.ghost.parseGhostList
 import org.junit.Assert
 import org.junit.Test
@@ -28,6 +30,23 @@ class GhostSceneParseTest {
         )
         Assert.assertEquals(GhostState.MISSING, list.scenes[0].state)
         Assert.assertNotNull(parseGhostList(null).error)
+    }
+
+    @Test
+    fun parsesDetails() {
+        val details =
+            parseGhostDetails(
+                mapOf(
+                    "date" to "2025-01-02",
+                    "studio" to "S",
+                    "duration" to 1355,
+                    "performers" to listOf("A", "B"),
+                    "releases" to listOf(mapOf("key" to "k", "title" to "T", "size" to 5, "seeders" to 2, "match" to true)),
+                ),
+            )
+        Assert.assertEquals("2025-01-02 · S · 23 min\nA, B", details.summary)
+        Assert.assertEquals(listOf(GhostRelease("k", "T", 5, 2, true)), details.releases)
+        Assert.assertNull(details.description)
     }
 
     @Test
