@@ -58,6 +58,8 @@ import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+private val HIDDEN_TABS = setOf(TabType.GALLERIES, TabType.IMAGES, TabType.GROUPS, TabType.MARKERS)
+
 /** Whether a grid shown now should take focus on its first item */
 val LocalFocusFirstItem = compositionLocalOf { false }
 
@@ -71,6 +73,14 @@ fun TabPage(
     modifier: Modifier = Modifier,
     showTitle: Boolean = true,
 ) {
+    // Hidden on performer, studio and tag pages
+    @Suppress("NAME_SHADOWING")
+    val tabs =
+        if (dataType == DataType.PERFORMER || dataType == DataType.STUDIO || dataType == DataType.TAG) {
+            tabs.filterNot { it.type in HIDDEN_TABS }
+        } else {
+            tabs
+        }
     val context = LocalContext.current
     val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     val rememberTabKey = context.getString(R.string.pref_key_ui_remember_tab) + ".${dataType.name}"

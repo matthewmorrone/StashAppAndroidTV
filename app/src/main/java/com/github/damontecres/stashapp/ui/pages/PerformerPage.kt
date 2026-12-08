@@ -68,6 +68,7 @@ import com.github.damontecres.stashapp.ui.ComposeUiConfig
 import com.github.damontecres.stashapp.ui.GlobalContext
 import com.github.damontecres.stashapp.ui.LocalGlobalContext
 import com.github.damontecres.stashapp.ui.PreviewTheme
+import com.github.damontecres.stashapp.ui.components.AppearsWithRows
 import com.github.damontecres.stashapp.ui.components.BasicItemInfo
 import com.github.damontecres.stashapp.ui.components.DialogItem
 import com.github.damontecres.stashapp.ui.components.DialogPopup
@@ -396,67 +397,7 @@ fun PerformerDetailsPage(
                 stringResource(R.string.stashapp_appears_with),
                 TabType.APPEARS_WITH,
             ) {
-                val context = LocalContext.current
-                val navigationManager = LocalGlobalContext.current.navigationManager
-                StashGridTab(
-                    name = stringResource(R.string.stashapp_appears_with),
-                    server = server,
-                    initialFilter =
-                        FilterArgs(
-                            dataType = DataType.PERFORMER,
-                            findFilter =
-                                tabFindFilter(
-                                    server,
-                                    PageFilterKey.PERFORMER_APPEARS_WITH,
-                                ),
-                            objectFilter = PerformerFilterType(performers = performers),
-                        ),
-                    itemOnClick = itemOnClick,
-                    longClicker = { item, _ ->
-                        item as PerformerData
-                        val dialogItems =
-                            listOf(
-                                DialogItem(context.getString(R.string.go_to), Icons.Default.Info) {
-                                    itemOnClick.onClick(item, null)
-                                },
-                                DialogItem(
-                                    context.getString(R.string.scenes_together),
-                                    Icons.Default.Person,
-                                ) {
-                                    val performerIds = listOf(perf.id, item.id)
-                                    val name = "${perf.name} & ${item.name}"
-                                    val filter =
-                                        FilterArgs(
-                                            dataType = DataType.SCENE,
-                                            name = name,
-                                            objectFilter =
-                                                SceneFilterType(
-                                                    performers =
-                                                        Optional.present(
-                                                            MultiCriterionInput(
-                                                                value =
-                                                                    Optional.present(
-                                                                        performerIds,
-                                                                    ),
-                                                                modifier = CriterionModifier.INCLUDES_ALL,
-                                                            ),
-                                                        ),
-                                                ),
-                                        )
-                                    navigationManager.navigate(
-                                        Destination.Filter(
-                                            filterArgs = filter,
-                                            false,
-                                        ),
-                                    )
-                                },
-                            )
-                        dialogParams = DialogParams(true, item.name, dialogItems)
-                    },
-                    composeUiConfig = uiConfig,
-                    onFilterChange = {},
-                    modifier = Modifier,
-                )
+                AppearsWithRows(server, perf.id, uiConfig, itemOnClick, longClicker)
             },
         ).filter { it.type in uiTabs }
     val title =
