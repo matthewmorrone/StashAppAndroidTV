@@ -81,6 +81,7 @@ import com.github.damontecres.stashapp.ui.components.TabPage
 import com.github.damontecres.stashapp.ui.components.TabProvider
 import com.github.damontecres.stashapp.ui.components.TableRow
 import com.github.damontecres.stashapp.ui.components.createTabFunc
+import com.github.damontecres.stashapp.ui.components.ghost.GhostScenesTab
 import com.github.damontecres.stashapp.ui.components.scene.AddRemove
 import com.github.damontecres.stashapp.ui.components.tabFindFilter
 import com.github.damontecres.stashapp.ui.performerPreview
@@ -454,7 +455,10 @@ fun PerformerDetailsPage(
                     modifier = Modifier,
                 )
             },
-        ).filter { it.type in uiTabs }
+            TabProvider("Missing", TabType.MISSING) {
+                GhostScenesTab(server, "performer", perf.id, uiConfig)
+            },
+        ).filter { it.type == TabType.MISSING || it.type in uiTabs }
     val title =
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White, fontSize = 40.sp)) {

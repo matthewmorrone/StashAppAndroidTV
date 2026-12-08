@@ -62,6 +62,7 @@ enum TabType {
   SUBSIDIARY_STUDIOS = 12;
   SUB_TAGS = 13;
   PARENT_TAGS = 14;
+  MISSING = 15;
 }
 
 message TabPreferences {
