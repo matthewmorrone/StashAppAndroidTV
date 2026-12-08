@@ -29,6 +29,15 @@ sealed interface DrawerPage : Parcelable {
     }
 
     @Parcelize
+    data object QueuePage : DrawerPage {
+        @IgnoredOnParcel
+        override val iconString = R.string.fa_arrow_down_long
+
+        @IgnoredOnParcel
+        override val name = R.string.download_queue
+    }
+
+    @Parcelize
     data object SettingPage : DrawerPage {
         // Unused
         @IgnoredOnParcel

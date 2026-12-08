@@ -60,6 +60,9 @@ sealed class Destination(
     data object Search : Destination()
 
     @Serializable
+    data object Queue : Destination()
+
+    @Serializable
     data object Pin : Destination(true)
 
     @Serializable

@@ -123,6 +123,7 @@ fun ApplicationContent(
                     .filter { server.serverPreferences.showMenuItem(it) }
                     .map { DrawerPage.DataTypePage(it) },
             )
+            add(DrawerPage.QueuePage)
             add(DrawerPage.SettingPage)
         }
     val defaultSelection: DrawerPage = DrawerPage.HomePage
@@ -167,6 +168,10 @@ fun ApplicationContent(
                 when (destination) {
                     Destination.Main -> {
                         DrawerPage.HomePage
+                    }
+
+                    Destination.Queue -> {
+                        DrawerPage.QueuePage
                     }
 
                     Destination.Search -> {
@@ -221,6 +226,10 @@ fun ApplicationContent(
 
                             DrawerPage.SearchPage -> {
                                 Destination.Search
+                            }
+
+                            DrawerPage.QueuePage -> {
+                                Destination.Queue
                             }
 
                             DrawerPage.SettingPage -> {

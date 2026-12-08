@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 private const val TAG = "GhostLayer"
 private const val PLUGIN_ID = "ghost-scenes"
 
-private suspend fun runOperation(
+internal suspend fun runOperation(
     server: StashServer,
     args: Map<String, Any>,
 ): Any? =
@@ -43,7 +43,7 @@ private suspend fun runOperation(
         .executeMutation(
             RunPluginOperationMutation(plugin_id = PLUGIN_ID, args = args),
             // Listing changes nothing; requests are blocked separately below
-            overrideReadOnly = args["op"] == "list",
+            overrideReadOnly = args["op"] != "request",
         ).data
         ?.runPluginOperation
 
