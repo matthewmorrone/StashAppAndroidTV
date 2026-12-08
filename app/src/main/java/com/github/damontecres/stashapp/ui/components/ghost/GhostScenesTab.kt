@@ -95,7 +95,11 @@ fun GhostScenesTab(
     }
 
     val nearEnd =
-        (gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >=
+        (
+            gridState.layoutInfo.visibleItemsInfo
+                .lastOrNull()
+                ?.index ?: 0
+        ) >=
             scenes.size - uiConfig.cardSettings.columns * 3
     // Also runs again after a page with nothing new, so the tab doesn't look empty
     LaunchedEffect(server, localId, nextPage, nearEnd) {
