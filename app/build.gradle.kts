@@ -55,12 +55,7 @@ kotlin {
 
 configure<ApplicationExtension> {
     namespace = "com.github.damontecres.stashapp"
-    compileSdk {
-        version =
-            release(37) {
-                minorApiLevel = 1
-            }
-    }
+    compileSdk = 36
 
     sourceSets {
         getByName("main") {
@@ -77,8 +72,8 @@ configure<ApplicationExtension> {
 
     defaultConfig {
         applicationId = "com.github.damontecres.stashapp"
-        minSdk = 24
-        targetSdk = 37
+        minSdk = 23
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = gitTags.trim().lines().size
         versionName = gitDescribe.trim().removePrefix("v").ifBlank { "0.0.0" }
@@ -104,8 +99,7 @@ configure<ApplicationExtension> {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
