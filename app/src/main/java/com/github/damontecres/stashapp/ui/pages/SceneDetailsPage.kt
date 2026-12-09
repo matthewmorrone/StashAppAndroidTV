@@ -650,6 +650,20 @@ fun SceneDetails(
         dialogTitle = null,
         dismissOnClick = false,
         uiConfig = uiConfig,
+        // A marker's tag can be one the scene already has
+        excludeIds =
+            if ((searchForDataType?.id ?: -1L) >= 0) {
+                emptySet()
+            } else {
+                when (searchForDataType?.dataType) {
+                    DataType.TAG -> tags.map { it.id }.toSet()
+                    DataType.PERFORMER -> performers.map { it.id }.toSet()
+                    DataType.STUDIO -> setOfNotNull(studio?.id)
+                    DataType.GROUP -> groups.map { it.id }.toSet()
+                    DataType.GALLERY -> galleries.map { it.id }.toSet()
+                    else -> emptySet()
+                }
+            },
     )
     LaunchedEffect(Unit) {
         if (savedFocusPosition != null) {

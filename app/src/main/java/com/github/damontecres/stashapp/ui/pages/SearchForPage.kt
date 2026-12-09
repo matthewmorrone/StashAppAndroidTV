@@ -96,6 +96,7 @@ fun SearchForDialog(
     showRecent: Boolean = true,
     allowCreate: Boolean = true,
     startingSearchQuery: String = "",
+    excludeIds: Set<String> = emptySet(),
 ) {
     if (show) {
         Material3AppTheme {
@@ -138,6 +139,7 @@ fun SearchForDialog(
                         showRecent = showRecent,
                         allowCreate = allowCreate,
                         startingSearchQuery = startingSearchQuery,
+                        excludeIds = excludeIds,
                     )
                 }
             }
@@ -158,6 +160,7 @@ fun SearchForPage(
     showRecent: Boolean = true,
     allowCreate: Boolean = true,
     startingSearchQuery: String = "",
+    excludeIds: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -405,7 +408,7 @@ fun SearchForPage(
                 is SearchState.Success -> {
                     SearchItemsRow(
                         title = stringResource(R.string.results),
-                        items = result.items,
+                        items = result.items.filterNot { it is StashData && it.id in excludeIds },
                         uiConfig = uiConfig,
                         itemOnClick = itemOnClickWrapper,
                         longClicker = { _, _ -> },
@@ -423,18 +426,20 @@ fun SearchForPage(
                 }
             }
         }
-        if (suggestions.isNotEmpty()) {
+        val newSuggestions = suggestions.filterNot { it.id in excludeIds }
+        val newRecent = recent.filterNot { it.id in excludeIds }
+        if (newSuggestions.isNotEmpty()) {
             item {
                 ItemsRow(
                     title = stringResource(R.string.suggestions),
-                    items = suggestions,
+                    items = newSuggestions,
                     uiConfig = uiConfig,
                     itemOnClick = itemOnClickWrapper,
                     modifier = Modifier.padding(start = startPadding, bottom = bottomPadding),
                 )
             }
         }
-        if (recent.isNotEmpty()) {
+        if (newRecent.isNotEmpty()) {
             item {
                 ItemsRow(
                     title =
@@ -442,7 +447,7 @@ fun SearchForPage(
                             R.string.format_recently_used,
                             context.getString(dataType.pluralStringId).lowercase(),
                         ),
-                    items = recent,
+                    items = newRecent,
                     uiConfig = uiConfig,
                     itemOnClick = itemOnClickWrapper,
                     modifier = Modifier.padding(start = startPadding, bottom = bottomPadding),

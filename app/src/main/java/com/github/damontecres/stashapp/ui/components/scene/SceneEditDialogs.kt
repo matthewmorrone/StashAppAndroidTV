@@ -68,6 +68,7 @@ fun SceneEditDialog(
     val ready by viewModel.editReady.observeAsState(false)
     val tags by viewModel.tags.observeAsState(listOf())
     val performers by viewModel.performers.observeAsState(listOf())
+    val studio by viewModel.studio.observeAsState()
 
     var addType by remember { mutableStateOf<DataType?>(null) }
     var removeType by remember { mutableStateOf<DataType?>(null) }
@@ -164,5 +165,12 @@ fun SceneEditDialog(
         dialogTitle = null,
         dismissOnClick = false,
         uiConfig = uiConfig,
+        excludeIds =
+            when (addType) {
+                DataType.TAG -> tags.map { it.id }.toSet()
+                DataType.PERFORMER -> performers.map { it.id }.toSet()
+                DataType.STUDIO -> setOfNotNull(studio?.id)
+                else -> emptySet()
+            },
     )
 }
