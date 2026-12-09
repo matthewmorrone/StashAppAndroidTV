@@ -133,6 +133,7 @@ message PlaybackPreferences {
   PlaybackBackend playback_backend = 19;
   bool mobile_touch_gestures = 20;
   MpvPreferences mpv_preferences = 21;
+  bool play_next_default_applied = 22;
 }
 
 message CachePreferences {

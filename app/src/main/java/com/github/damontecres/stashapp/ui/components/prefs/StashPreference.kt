@@ -228,7 +228,7 @@ sealed interface StashPreference<T> {
             StashChoicePreference<PlaybackFinishBehavior>(
                 title = R.string.playback_finished_behavior,
                 prefKey = R.string.pref_key_playback_finished_behavior,
-                defaultValue = PlaybackFinishBehavior.DO_NOTHING,
+                defaultValue = PlaybackFinishBehavior.PLAY_NEXT,
                 displayValues = R.array.playback_finished_behavior_options,
                 indexToValue = {
                     PlaybackFinishBehavior.forNumber(it)
@@ -268,7 +268,7 @@ sealed interface StashPreference<T> {
                                 PlaybackFinishBehavior.DO_NOTHING
                             }
                         }
-                    } ?: PlaybackFinishBehavior.DO_NOTHING
+                    } ?: PlaybackFinishBehavior.PLAY_NEXT
                 },
                 prefSetter = { context: Context, editor: SharedPreferences.Editor, value: PlaybackFinishBehavior ->
                     val stringRes =
