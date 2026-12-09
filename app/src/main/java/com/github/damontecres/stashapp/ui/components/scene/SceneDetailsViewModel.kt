@@ -53,6 +53,9 @@ class SceneDetailsViewModel(
 
     private var scene: FullSceneData? = null
 
+    /** Whether the tags and performers have been loaded, so they are safe to change */
+    val editReady = MutableLiveData(false)
+
     val loadingState = MutableLiveData<SceneLoadingState>(SceneLoadingState.Loading)
     val tags = MutableLiveData<List<TagData>>(listOf())
     val performers = MutableLiveData<List<PerformerData>>(listOf())
@@ -66,6 +69,7 @@ class SceneDetailsViewModel(
     val oCount = MutableLiveData(0)
 
     fun init(): SceneDetailsViewModel {
+        editReady.value = false
         viewModelScope.launch(StashCoroutineExceptionHandler(autoToast = true)) {
             try {
                 val scene = queryEngine.getScene(sceneId)
@@ -82,7 +86,10 @@ class SceneDetailsViewModel(
                     if (scene.performers.isNotEmpty()) {
                         performers.value =
                             queryEngine.findPerformers(performerIds = scene.performers.map { it.id })
+                    } else {
+                        performers.value = listOf()
                     }
+                    editReady.value = true
                     if (scene.galleries.isNotEmpty()) {
                         galleries.value = queryEngine.getGalleries(scene.galleries.map { it.id })
                     }

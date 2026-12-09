@@ -91,6 +91,8 @@ sealed interface PlaybackAction {
 
     data object ShowSceneDetails : PlaybackAction
 
+    data object EditScene : PlaybackAction
+
     data class ToggleCaptions(
         val index: Int,
     ) : PlaybackAction

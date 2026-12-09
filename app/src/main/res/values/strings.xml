@@ -251,4 +251,6 @@
     <string name="mpv_gpu_next">MPV: Use gpu-next</string>
     <string name="mpv_settings">MPV Settings</string>
 
+    <string name="remove_tag">Remove tag</string>
+    <string name="remove_performer">Remove performer</string>
 </resources>
