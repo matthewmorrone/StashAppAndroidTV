@@ -19,6 +19,7 @@ import com.github.damontecres.stashapp.api.type.SortDirectionEnum
 import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.data.SortAndDirection
 import com.github.damontecres.stashapp.data.SortOption
+import com.github.damontecres.stashapp.data.defaultDirection
 import com.github.damontecres.stashapp.util.Version
 import com.github.damontecres.stashapp.util.getMaxMeasuredWidth
 import com.github.damontecres.stashapp.util.getRandomSort
@@ -85,7 +86,7 @@ class SortButtonManager(
                 if (newSortBy == currentKey) {
                     currentDirection.toggle()
                 } else {
-                    currentDirection
+                    SortOption.getByKey(newSortBy).defaultDirection
                 }
             val resolvedNewSortBy =
                 if (newSortBy.startsWith("random")) {

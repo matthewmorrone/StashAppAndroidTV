@@ -95,4 +95,19 @@ data class SortAndDirection(
     }
 }
 
+/** The direction a sort starts in when picked: names read A to Z, everything else newest or highest first */
+val SortOption.defaultDirection: SortDirectionEnum
+    get() =
+        when (this) {
+            SortOption.Name,
+            SortOption.Title,
+            SortOption.Path,
+            SortOption.Studio,
+            SortOption.SceneCode,
+            SortOption.GroupSceneNumber,
+            -> SortDirectionEnum.ASC
+
+            else -> SortDirectionEnum.DESC
+        }
+
 fun SortDirectionEnum?.flip(): SortDirectionEnum = if (this == SortDirectionEnum.ASC) SortDirectionEnum.DESC else SortDirectionEnum.ASC
