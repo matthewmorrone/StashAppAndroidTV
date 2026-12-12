@@ -19,9 +19,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.github.damontecres.stashapp.api.RunPluginOperationMutation
+import com.github.damontecres.stashapp.data.DataType
+import com.github.damontecres.stashapp.navigation.Destination
 import com.github.damontecres.stashapp.presenters.ScenePresenter
 import com.github.damontecres.stashapp.suppliers.FilterArgs
 import com.github.damontecres.stashapp.ui.ComposeUiConfig
+import com.github.damontecres.stashapp.ui.LocalGlobalContext
 import com.github.damontecres.stashapp.ui.cards.RootCard
 import com.github.damontecres.stashapp.ui.components.DialogItem
 import com.github.damontecres.stashapp.ui.components.DialogItemDivider
@@ -42,8 +45,8 @@ internal suspend fun runOperation(
     MutationEngine(server)
         .executeMutation(
             RunPluginOperationMutation(plugin_id = PLUGIN_ID, args = args),
-            // Listing changes nothing; requests are blocked separately below
-            overrideReadOnly = args["op"] != "request",
+            // Listing changes nothing; downloading and adding performers are blocked in read only mode
+            overrideReadOnly = args["op"] != "request" && args["op"] != "performer",
         ).data
         ?.runPluginOperation
 
@@ -67,6 +70,7 @@ fun rememberGhostLayer(
 ): GhostLayer? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val navigationManager = LocalGlobalContext.current.navigationManager
     val sort = filter.sortAndDirection.sortKey
     val direction = filter.sortAndDirection.direction.name
     var scenes by remember(server, localId, depth, sort, direction) { mutableStateOf<List<GhostScene>>(listOf()) }
@@ -95,6 +99,15 @@ fun rememberGhostLayer(
             server = server,
             scene = scene,
             onDismissRequest = { selected = null },
+            onPerformer = { performer ->
+                scope.launch {
+                    val id = addPerformer(server, context, performer)
+                    // Already on this page otherwise
+                    if (id != null && !(kind == "performer" && id == localId)) {
+                        navigationManager.navigate(Destination.Item(DataType.PERFORMER, id))
+                    }
+                }
+            },
             onPick = { release ->
                 scope.launch {
                     val state = request(server, context, scene, release)
@@ -119,6 +132,7 @@ private fun GhostDialog(
     server: StashServer,
     scene: GhostScene,
     onDismissRequest: () -> Unit,
+    onPerformer: (GhostPerformer) -> Unit,
     onPick: (GhostRelease) -> Unit,
 ) {
     val context = LocalContext.current
@@ -169,6 +183,17 @@ private fun GhostDialog(
             if (found.releases.isEmpty()) {
                 add(DialogItem(headlineContent = { Text(found.error ?: "Not on your tracker") }, onClick = {}))
             }
+            if (found.cast.isNotEmpty()) {
+                add(DialogItemDivider)
+                found.cast.forEach { performer ->
+                    add(
+                        DialogItem(
+                            headlineContent = { Text("Scenes with ${performer.name}") },
+                            onClick = { onPerformer(performer) },
+                        ),
+                    )
+                }
+            }
             add(DialogItem(headlineContent = { Text("Close") }, onClick = {}))
         }
     DialogPopup(
@@ -179,6 +204,27 @@ private fun GhostDialog(
         waitToLoad = false,
     )
 }
+
+/** The library id of a performer from a missing scene, adding them if they are new */
+private suspend fun addPerformer(
+    server: StashServer,
+    context: Context,
+    performer: GhostPerformer,
+): String? =
+    try {
+        val result = runOperation(server, mapOf("op" to "performer", "stashDbId" to performer.id)) as? Map<*, *>
+        val id = result?.get("id") as? String
+        if (id == null) {
+            Toast.makeText(context, "Could not add ${performer.name}", Toast.LENGTH_LONG).show()
+        }
+        id
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        Log.e(TAG, "Error adding performer ${performer.id}", ex)
+        Toast.makeText(context, ex.localizedMessage ?: "Request failed", Toast.LENGTH_LONG).show()
+        null
+    }
 
 private suspend fun request(
     server: StashServer,

@@ -1,5 +1,6 @@
 package com.github.damontecres.stashapp
 
+import com.github.damontecres.stashapp.ui.components.ghost.GhostPerformer
 import com.github.damontecres.stashapp.ui.components.ghost.GhostRelease
 import com.github.damontecres.stashapp.ui.components.ghost.GhostScene
 import com.github.damontecres.stashapp.ui.components.ghost.GhostState
@@ -41,12 +42,14 @@ class GhostSceneParseTest {
                     "studio" to "S",
                     "duration" to 1355,
                     "performers" to listOf("A", "B"),
+                    "cast" to listOf(mapOf("id" to "p", "name" to "A"), mapOf("name" to "no id")),
                     "releases" to listOf(mapOf("key" to "k", "title" to "T", "size" to 5, "seeders" to 2, "match" to true)),
                 ),
             )
         Assert.assertEquals("2025-01-02 · S · 23 min\nA, B", details.summary)
         Assert.assertEquals(listOf(GhostRelease("k", "T", 5, 2, true)), details.releases)
         Assert.assertNull(details.description)
+        Assert.assertEquals(listOf(GhostPerformer("p", "A")), details.cast)
     }
 
     @Test

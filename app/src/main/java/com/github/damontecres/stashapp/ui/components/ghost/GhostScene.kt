@@ -96,12 +96,19 @@ data class GhostRelease(
     val match: Boolean,
 )
 
+/** Someone in a scene, by StashDB id */
+data class GhostPerformer(
+    val id: String,
+    val name: String,
+)
+
 data class GhostDetails(
     /** Date, studio, length and performers */
     val summary: String,
     val description: String?,
     val releases: List<GhostRelease>,
     val error: String?,
+    val cast: List<GhostPerformer> = listOf(),
 )
 
 fun parseGhostDetails(raw: Any?): GhostDetails {
@@ -127,10 +134,19 @@ fun parseGhostDetails(raw: Any?): GhostDetails {
                 match = release["match"] == true,
             )
         }
+    val cast =
+        (map["cast"] as? List<*>).orEmpty().mapNotNull { item ->
+            val performer = item as? Map<*, *> ?: return@mapNotNull null
+            GhostPerformer(
+                id = performer["id"] as? String ?: return@mapNotNull null,
+                name = performer["name"] as? String ?: return@mapNotNull null,
+            )
+        }
     return GhostDetails(
         listOf(line, performers).filter { it.isNotEmpty() }.joinToString("\n"),
         (map["description"] as? String)?.ifBlank { null },
         releases,
         map["error"] as? String,
+        cast,
     )
 }
