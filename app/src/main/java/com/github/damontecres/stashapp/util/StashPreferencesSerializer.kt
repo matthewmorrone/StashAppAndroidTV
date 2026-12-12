@@ -80,6 +80,8 @@ object StashPreferencesSerializer : Serializer<StashPreferences> {
                             savePlayHistory = StashPreference.SavePlayHistory.defaultValue
                             saveVideoFilters = StashPreference.VideoFilter.defaultValue
                             seekBarSteps = 16
+                            playbackFinishBehavior = StashPreference.FinishedBehavior.defaultValue
+                            playNextDefaultApplied = true
 
                             addAllDirectPlayVideo(StashPreference.DirectPlayVideo.defaultValue)
                             addAllDirectPlayAudio(StashPreference.DirectPlayAudio.defaultValue)

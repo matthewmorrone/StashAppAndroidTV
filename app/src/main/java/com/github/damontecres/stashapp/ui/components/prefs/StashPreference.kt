@@ -228,7 +228,7 @@ sealed interface StashPreference<T> {
             StashChoicePreference<PlaybackFinishBehavior>(
                 title = R.string.playback_finished_behavior,
                 prefKey = R.string.pref_key_playback_finished_behavior,
-                defaultValue = PlaybackFinishBehavior.DO_NOTHING,
+                defaultValue = PlaybackFinishBehavior.PLAY_NEXT,
                 displayValues = R.array.playback_finished_behavior_options,
                 indexToValue = {
                     PlaybackFinishBehavior.forNumber(it)
@@ -256,6 +256,10 @@ sealed interface StashPreference<T> {
                                 PlaybackFinishBehavior.GO_BACK
                             }
 
+                            context.getString(R.string.playback_finished_next) -> {
+                                PlaybackFinishBehavior.PLAY_NEXT
+                            }
+
                             context.getString(R.string.playback_finished_do_nothing) -> {
                                 PlaybackFinishBehavior.DO_NOTHING
                             }
@@ -264,7 +268,7 @@ sealed interface StashPreference<T> {
                                 PlaybackFinishBehavior.DO_NOTHING
                             }
                         }
-                    } ?: PlaybackFinishBehavior.DO_NOTHING
+                    } ?: PlaybackFinishBehavior.PLAY_NEXT
                 },
                 prefSetter = { context: Context, editor: SharedPreferences.Editor, value: PlaybackFinishBehavior ->
                     val stringRes =
@@ -272,6 +276,7 @@ sealed interface StashPreference<T> {
                             PlaybackFinishBehavior.DO_NOTHING -> R.string.playback_finished_do_nothing
                             PlaybackFinishBehavior.REPEAT -> R.string.playback_finished_repeat
                             PlaybackFinishBehavior.GO_BACK -> R.string.playback_finished_return
+                            PlaybackFinishBehavior.PLAY_NEXT -> R.string.playback_finished_next
                             PlaybackFinishBehavior.UNRECOGNIZED -> R.string.playback_finished_do_nothing
                         }
                     editor.putString(

@@ -145,6 +145,10 @@ class NavigationManagerLeanback(
                     MainFragment()
                 }
 
+                Destination.Queue -> {
+                    throw UnsupportedOperationException("The queue page needs the new UI")
+                }
+
                 Destination.Search -> {
                     StashSearchFragment()
                 }

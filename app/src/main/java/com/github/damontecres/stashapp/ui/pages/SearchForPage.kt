@@ -61,6 +61,7 @@ import com.github.damontecres.stashapp.util.MutationEngine
 import com.github.damontecres.stashapp.util.QueryEngine
 import com.github.damontecres.stashapp.util.StashCoroutineExceptionHandler
 import com.github.damontecres.stashapp.util.StashServer
+import com.github.damontecres.stashapp.util.fetchSkippingMissing
 import com.github.damontecres.stashapp.util.isNotNullOrBlank
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +96,7 @@ fun SearchForDialog(
     showRecent: Boolean = true,
     allowCreate: Boolean = true,
     startingSearchQuery: String = "",
+    excludeIds: Set<String> = emptySet(),
 ) {
     if (show) {
         Material3AppTheme {
@@ -137,6 +139,7 @@ fun SearchForDialog(
                         showRecent = showRecent,
                         allowCreate = allowCreate,
                         startingSearchQuery = startingSearchQuery,
+                        excludeIds = excludeIds,
                     )
                 }
             }
@@ -157,6 +160,7 @@ fun SearchForPage(
     showRecent: Boolean = true,
     allowCreate: Boolean = true,
     startingSearchQuery: String = "",
+    excludeIds: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -258,23 +262,23 @@ fun SearchForPage(
                     recent =
                         when (dataType) {
                             DataType.PERFORMER -> {
-                                queryEngine.findPerformers(performerIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findPerformers(performerIds = it) }
                             }
 
                             DataType.TAG -> {
-                                queryEngine.getTags(mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.getTags(it) }
                             }
 
                             DataType.STUDIO -> {
-                                queryEngine.findStudios(studioIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findStudios(studioIds = it) }
                             }
 
                             DataType.GALLERY -> {
-                                queryEngine.findGalleries(galleryIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findGalleries(galleryIds = it) }
                             }
 
                             DataType.GROUP -> {
-                                queryEngine.findGroups(groupIds = mostRecentIds)
+                                fetchSkippingMissing(mostRecentIds) { queryEngine.findGroups(groupIds = it) }
                             }
 
                             else -> {
@@ -404,7 +408,7 @@ fun SearchForPage(
                 is SearchState.Success -> {
                     SearchItemsRow(
                         title = stringResource(R.string.results),
-                        items = result.items,
+                        items = result.items.filterNot { it is StashData && it.id in excludeIds },
                         uiConfig = uiConfig,
                         itemOnClick = itemOnClickWrapper,
                         longClicker = { _, _ -> },
@@ -422,18 +426,20 @@ fun SearchForPage(
                 }
             }
         }
-        if (suggestions.isNotEmpty()) {
+        val newSuggestions = suggestions.filterNot { it.id in excludeIds }
+        val newRecent = recent.filterNot { it.id in excludeIds }
+        if (newSuggestions.isNotEmpty()) {
             item {
                 ItemsRow(
                     title = stringResource(R.string.suggestions),
-                    items = suggestions,
+                    items = newSuggestions,
                     uiConfig = uiConfig,
                     itemOnClick = itemOnClickWrapper,
                     modifier = Modifier.padding(start = startPadding, bottom = bottomPadding),
                 )
             }
         }
-        if (recent.isNotEmpty()) {
+        if (newRecent.isNotEmpty()) {
             item {
                 ItemsRow(
                     title =
@@ -441,7 +447,7 @@ fun SearchForPage(
                             R.string.format_recently_used,
                             context.getString(dataType.pluralStringId).lowercase(),
                         ),
-                    items = recent,
+                    items = newRecent,
                     uiConfig = uiConfig,
                     itemOnClick = itemOnClickWrapper,
                     modifier = Modifier.padding(start = startPadding, bottom = bottomPadding),

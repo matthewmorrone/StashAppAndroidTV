@@ -108,6 +108,7 @@ import com.github.damontecres.stashapp.ui.compat.isTvDevice
 import com.github.damontecres.stashapp.ui.components.ItemOnClicker
 import com.github.damontecres.stashapp.ui.components.image.DRAG_THROTTLE_DELAY
 import com.github.damontecres.stashapp.ui.components.image.ImageFilterDialog
+import com.github.damontecres.stashapp.ui.components.scene.SceneEditDialog
 import com.github.damontecres.stashapp.ui.indexOfFirstOrNull
 import com.github.damontecres.stashapp.ui.pages.SearchForDialog
 import com.github.damontecres.stashapp.ui.tryRequestFocus
@@ -625,6 +626,7 @@ fun PlaybackPageContent(
 
     var showFilterDialog by rememberSaveable { mutableStateOf(false) }
     var showSceneDetails by rememberSaveable { mutableStateOf(false) }
+    var editSceneId by rememberSaveable { mutableStateOf<String?>(null) }
 
     AmbientPlayerListener(player)
 
@@ -1014,6 +1016,13 @@ fun PlaybackPageContent(
                             PlaybackAction.ShowSceneDetails -> {
                                 showSceneDetails = true
                             }
+
+                            PlaybackAction.EditScene -> {
+                                playingBeforeDialog = player.isPlaying
+                                player.pause()
+                                controllerViewState.hideControls()
+                                editSceneId = currentScene.item.id
+                            }
                         }
                     },
                     onSeekBarChange = seekBarState::onValueChange,
@@ -1037,6 +1046,9 @@ fun PlaybackPageContent(
                                     put("Set video filters", PlaybackAction.ShowVideoFilterDialog)
                                 }
                                 put("Details", PlaybackAction.ShowSceneDetails)
+                                if (uiConfig.readOnlyModeDisabled) {
+                                    put("Edit", PlaybackAction.EditScene)
+                                }
                             },
                         ),
                     subtitleIndex = subtitleIndex,
@@ -1076,6 +1088,19 @@ fun PlaybackPageContent(
             dialogTitle = "Create marker at ${createMarkerPosition.milliseconds}?",
             dismissOnClick = false,
         )
+        editSceneId?.let { sceneId ->
+            SceneEditDialog(
+                server = server,
+                sceneId = sceneId,
+                uiConfig = uiConfig,
+                onDismissRequest = {
+                    editSceneId = null
+                    if (playingBeforeDialog) {
+                        player.play()
+                    }
+                },
+            )
+        }
         if (playlistPager != null && onClickPlaylistItem != null) {
             PlaylistListDialog(
                 show = showPlaylist,
@@ -1165,7 +1190,8 @@ fun Player.setupFinishedBehavior(
             )
         }
 
-        PlaybackFinishBehavior.DO_NOTHING -> {
+        // The following scenes are queued in the player, so it only ends after the last one
+        PlaybackFinishBehavior.DO_NOTHING, PlaybackFinishBehavior.PLAY_NEXT -> {
             StashExoPlayer.addListener(
                 object :
                     Player.Listener {

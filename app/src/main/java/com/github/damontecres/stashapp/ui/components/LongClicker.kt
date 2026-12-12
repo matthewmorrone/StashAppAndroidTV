@@ -17,6 +17,7 @@ import com.github.damontecres.stashapp.navigation.Destination
 import com.github.damontecres.stashapp.navigation.FilterAndPosition
 import com.github.damontecres.stashapp.navigation.NavigationManager
 import com.github.damontecres.stashapp.playback.PlaybackMode
+import com.github.damontecres.stashapp.playback.SceneListContext
 import com.github.damontecres.stashapp.ui.pages.DialogParams
 import com.github.damontecres.stashapp.ui.pages.MAX_PLAYLIST_SIZE
 import com.github.damontecres.stashapp.util.resume_position
@@ -191,16 +192,18 @@ fun buildLongClickActionList(
         LongClickerAction<Any>(
             R.string.play_scene,
             { it is SlimSceneData && (it.resume_position == null || it.resume_position!! <= 0) },
-            { item, _ ->
+            { item, fp ->
                 item as SlimSceneData
+                SceneListContext.remember(item, fp)
                 nav.navigate(Destination.Playback(item.id, 0L, PlaybackMode.Choose))
             },
         ),
         LongClickerAction<Any>(
             R.string.resume,
             { it is SlimSceneData && (it.resume_position != null && it.resume_position!! > 0) },
-            { item, _ ->
+            { item, fp ->
                 item as SlimSceneData
+                SceneListContext.remember(item, fp)
                 nav.navigate(
                     Destination.Playback(
                         item.id,
@@ -213,8 +216,9 @@ fun buildLongClickActionList(
         LongClickerAction<Any>(
             R.string.restart,
             { it is SlimSceneData && (it.resume_position != null && it.resume_position!! > 0) },
-            { item, _ ->
+            { item, fp ->
                 item as SlimSceneData
+                SceneListContext.remember(item, fp)
                 nav.navigate(Destination.Playback(item.id, 0L, PlaybackMode.Choose))
             },
         ),

@@ -86,6 +86,7 @@ import com.github.damontecres.stashapp.ui.components.ItemOnClicker
 import com.github.damontecres.stashapp.ui.components.LongClicker
 import com.github.damontecres.stashapp.ui.components.MarkerDurationDialog
 import com.github.damontecres.stashapp.ui.components.RowColumn
+import com.github.damontecres.stashapp.ui.components.scene.RemoveFromSceneDialog
 import com.github.damontecres.stashapp.ui.components.scene.SceneDescriptionDialog
 import com.github.damontecres.stashapp.ui.components.scene.SceneDetailsFooter
 import com.github.damontecres.stashapp.ui.components.scene.SceneDetailsHeader
@@ -267,6 +268,7 @@ fun SceneDetails(
     var showDetailsDialog by remember { mutableStateOf(false) }
     var searchForDataType by remember { mutableStateOf<SearchForParams?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var removeType by remember { mutableStateOf<DataType?>(null) }
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var focusPosition by rememberSaveable { mutableStateOf<RowColumn?>(null) }
@@ -509,6 +511,22 @@ fun SceneDetails(
                                     },
                                 ) +
                                     buildList {
+                                        if (tags.isNotEmpty()) {
+                                            add(
+                                                DialogItem(
+                                                    context.getString(R.string.remove_tag),
+                                                    DataType.TAG.iconStringId,
+                                                ) { removeType = DataType.TAG },
+                                            )
+                                        }
+                                        if (performers.isNotEmpty()) {
+                                            add(
+                                                DialogItem(
+                                                    context.getString(R.string.remove_performer),
+                                                    DataType.PERFORMER.iconStringId,
+                                                ) { removeType = DataType.PERFORMER },
+                                            )
+                                        }
                                         if (uiConfig.preferences.advancedPreferences.experimentalFeaturesEnabled) {
                                             add(
                                                 DialogItem(
@@ -600,6 +618,20 @@ fun SceneDetails(
             waitToLoad = params.fromLongClick,
         )
     }
+    removeType?.let { type ->
+        val isTag = type == DataType.TAG
+        RemoveFromSceneDialog(
+            title = context.getString(if (isTag) R.string.remove_tag else R.string.remove_performer),
+            dataType = type,
+            items = if (isTag) tags.map { it.id to it.name } else performers.map { it.id to it.name },
+            onRemove = { id ->
+                val item: StashData? =
+                    if (isTag) tags.firstOrNull { it.id == id } else performers.firstOrNull { it.id == id }
+                item?.let(removeItem)
+            },
+            onDismissRequest = { removeType = null },
+        )
+    }
     SearchForDialog(
         show = searchForDataType != null,
         dataType = searchForDataType?.dataType ?: DataType.TAG,
@@ -618,6 +650,20 @@ fun SceneDetails(
         dialogTitle = null,
         dismissOnClick = false,
         uiConfig = uiConfig,
+        // A marker's tag can be one the scene already has
+        excludeIds =
+            if ((searchForDataType?.id ?: -1L) >= 0) {
+                emptySet()
+            } else {
+                when (searchForDataType?.dataType) {
+                    DataType.TAG -> tags.map { it.id }.toSet()
+                    DataType.PERFORMER -> performers.map { it.id }.toSet()
+                    DataType.STUDIO -> setOfNotNull(studio?.id)
+                    DataType.GROUP -> groups.map { it.id }.toSet()
+                    DataType.GALLERY -> galleries.map { it.id }.toSet()
+                    else -> emptySet()
+                }
+            },
     )
     LaunchedEffect(Unit) {
         if (savedFocusPosition != null) {

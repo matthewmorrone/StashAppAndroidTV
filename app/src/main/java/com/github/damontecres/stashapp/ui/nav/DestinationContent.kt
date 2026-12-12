@@ -24,6 +24,7 @@ import com.github.damontecres.stashapp.ui.pages.MarkerTimestampPage
 import com.github.damontecres.stashapp.ui.pages.PerformerPage
 import com.github.damontecres.stashapp.ui.pages.PlaybackPage
 import com.github.damontecres.stashapp.ui.pages.PlaylistPlaybackPage
+import com.github.damontecres.stashapp.ui.pages.QueuePage
 import com.github.damontecres.stashapp.ui.pages.SceneDetailsPage
 import com.github.damontecres.stashapp.ui.pages.SearchPage
 import com.github.damontecres.stashapp.ui.pages.SettingsPage
@@ -213,6 +214,10 @@ fun DestinationContent(
                 onUpdateTitle = onUpdateTitle,
                 modifier = modifier,
             )
+        }
+
+        is Destination.Queue -> {
+            QueuePage(server, modifier)
         }
 
         is Destination.Search -> {

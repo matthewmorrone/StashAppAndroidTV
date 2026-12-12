@@ -20,6 +20,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.apollographql.apollo.api.Optional
+import com.apollographql.apollo.api.Query
 import com.github.damontecres.stashapp.StashExoPlayer
 import com.github.damontecres.stashapp.api.fragment.FullMarkerData
 import com.github.damontecres.stashapp.api.fragment.StashData
@@ -29,15 +30,20 @@ import com.github.damontecres.stashapp.api.type.IntCriterionInput
 import com.github.damontecres.stashapp.api.type.SceneFilterType
 import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.data.Scene
+import com.github.damontecres.stashapp.navigation.FilterAndPosition
 import com.github.damontecres.stashapp.playback.CodecSupport
 import com.github.damontecres.stashapp.playback.PlaybackMode
 import com.github.damontecres.stashapp.playback.PlaylistFragment
+import com.github.damontecres.stashapp.playback.SceneListContext
 import com.github.damontecres.stashapp.playback.buildMediaItem
 import com.github.damontecres.stashapp.playback.getStreamDecision
 import com.github.damontecres.stashapp.proto.PlaybackBackend
+import com.github.damontecres.stashapp.proto.PlaybackFinishBehavior
 import com.github.damontecres.stashapp.proto.PlaybackPreferences
+import com.github.damontecres.stashapp.suppliers.DataSupplierFactory
 import com.github.damontecres.stashapp.suppliers.DataSupplierOverride
 import com.github.damontecres.stashapp.suppliers.FilterArgs
+import com.github.damontecres.stashapp.suppliers.StashPagingSource
 import com.github.damontecres.stashapp.ui.ComposeUiConfig
 import com.github.damontecres.stashapp.ui.FilterViewModel
 import com.github.damontecres.stashapp.ui.components.CircularProgress
@@ -46,11 +52,14 @@ import com.github.damontecres.stashapp.ui.components.playback.PlaybackPageConten
 import com.github.damontecres.stashapp.ui.util.OneTimeLaunchedEffect
 import com.github.damontecres.stashapp.util.AlphabetSearchUtils
 import com.github.damontecres.stashapp.util.LoggingCoroutineExceptionHandler
+import com.github.damontecres.stashapp.util.QueryEngine
 import com.github.damontecres.stashapp.util.SkipParams
 import com.github.damontecres.stashapp.util.StashServer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -119,10 +128,54 @@ fun PlaybackPage(
                 }
             }
 
+        val playlist = remember { mutableStateListOf(media) }
+        if (uiConfig.preferences.playbackPreferences.playbackFinishBehavior == PlaybackFinishBehavior.PLAY_NEXT) {
+            LaunchedEffect(Unit) {
+                val source = SceneListContext.get(sceneId) ?: return@LaunchedEffect
+                try {
+                    val (position, following) = findFollowingScenes(server, source, sceneId)
+                    val newMediaItems =
+                        following.map {
+                            convertToMediaItem(
+                                context,
+                                uiConfig.preferences.playbackPreferences,
+                                DataType.SCENE,
+                                Duration.ZERO,
+                                it,
+                            )
+                        }
+                    // Wait for the current scene to be loaded into the player
+                    while (player.mediaItemCount == 0) {
+                        delay(100)
+                    }
+                    playlist.addAll(newMediaItems)
+                    player.addMediaItems(newMediaItems)
+                    StashExoPlayer.addListener(
+                        object : Player.Listener {
+                            override fun onMediaItemTransition(
+                                mediaItem: MediaItem?,
+                                reason: Int,
+                            ) {
+                                val index = player.currentMediaItemIndex
+                                val tag = mediaItem?.localConfiguration?.tag as? PlaylistFragment.MediaItemTag
+                                if (tag != null && index > 0) {
+                                    SceneListContext.advance(tag.item.id, source.filter, position + index)
+                                }
+                            }
+                        },
+                    )
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Log.w("PlaybackPage", "Unable to queue the following scenes", ex)
+                }
+            }
+        }
+
         PlaybackPageContent(
             server = server,
             player = player,
-            playlist = listOf(media),
+            playlist = playlist,
             startIndex = 0,
             uiConfig = uiConfig,
             markersEnabled = true,
@@ -136,6 +189,37 @@ fun PlaybackPage(
             onClickPlaylistItem = null,
             itemOnClick = itemOnClick,
         )
+    }
+}
+
+private const val QUEUE_PAGE_SIZE = 50
+
+/**
+ * Find the scenes that come after [sceneId] in the list it was picked from
+ *
+ * @return the position of [sceneId] and the scenes after it
+ */
+private suspend fun findFollowingScenes(
+    server: StashServer,
+    source: FilterAndPosition,
+    sceneId: String,
+): Pair<Int, List<VideoSceneData>> {
+    val dataSupplier =
+        DataSupplierFactory(server.version)
+            .create<Query.Data, StashData, Query.Data>(adjustFilter(source.filter))
+    val pagingSource = StashPagingSource<Query.Data, StashData, StashData, Query.Data>(QueryEngine(server), dataSupplier)
+    // Pages are 1-indexed. Scenes without files are left out, so also check the page before
+    val page = source.position / QUEUE_PAGE_SIZE + 1
+    val firstPage = (page - 1).coerceAtLeast(1)
+    val scenes =
+        (firstPage..page + 1).flatMap {
+            pagingSource.fetchPage(it, QUEUE_PAGE_SIZE).filterIsInstance<VideoSceneData>()
+        }
+    val index = scenes.indexOfFirst { it.id == sceneId }
+    return if (index < 0) {
+        source.position to listOf()
+    } else {
+        (firstPage - 1) * QUEUE_PAGE_SIZE + index to scenes.drop(index + 1).take(QUEUE_PAGE_SIZE)
     }
 }
 

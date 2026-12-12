@@ -39,6 +39,7 @@
     <string name="failed_update">Failed to update</string>
     <string name="advanced_settings">Advanced Settings</string>
     <string name="home">Home</string>
+    <string name="download_queue">Queue</string>
 
     <string name="app_update_url" translatable="false">https://api.github.com/repos/damontecres/StashAppAndroidTV/releases/latest</string>
 
@@ -250,4 +251,6 @@
     <string name="mpv_gpu_next">MPV: Use gpu-next</string>
     <string name="mpv_settings">MPV Settings</string>
 
+    <string name="remove_tag">Remove tag</string>
+    <string name="remove_performer">Remove performer</string>
 </resources>

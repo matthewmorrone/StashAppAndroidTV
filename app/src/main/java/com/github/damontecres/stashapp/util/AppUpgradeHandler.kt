@@ -212,6 +212,19 @@ class AppUpgradeHandler(
                 }
             }
         }
+        // Switch existing installs to the new default once, later choices are kept
+        CoroutineScope(Dispatchers.IO + StashCoroutineExceptionHandler()).launch {
+            context.preferences.updateData {
+                if (it.playbackPreferences.playNextDefaultApplied) {
+                    it
+                } else {
+                    it.updatePlaybackPreferences {
+                        playbackFinishBehavior = StashPreference.FinishedBehavior.defaultValue
+                        playNextDefaultApplied = true
+                    }
+                }
+            }
+        }
     }
 
     private fun SharedPreferences.ensureSetHas(

@@ -20,6 +20,7 @@ import com.github.damontecres.stashapp.R
 import com.github.damontecres.stashapp.api.type.SortDirectionEnum
 import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.data.SortAndDirection
+import com.github.damontecres.stashapp.data.defaultDirection
 import com.github.damontecres.stashapp.data.flip
 import com.github.damontecres.stashapp.ui.FontAwesome
 import com.github.damontecres.stashapp.ui.Material3AppTheme
@@ -102,7 +103,7 @@ fun SortByButton(
                                     if (currentSort == sortOption) {
                                         currentDirection.flip()
                                     } else {
-                                        currentDirection
+                                        sortOption.defaultDirection
                                     }
                                 onSortChange.invoke(
                                     SortAndDirection(

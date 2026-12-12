@@ -70,6 +70,11 @@ import com.github.damontecres.stashapp.ui.cards.CardContext
 import com.github.damontecres.stashapp.ui.cards.StashCard
 import com.github.damontecres.stashapp.ui.compat.Button
 import com.github.damontecres.stashapp.ui.compat.isNotTvDevice
+import com.github.damontecres.stashapp.ui.components.ghost.GhostCard
+import com.github.damontecres.stashapp.ui.components.ghost.GhostLayer
+import com.github.damontecres.stashapp.ui.components.ghost.GridSlot
+import com.github.damontecres.stashapp.ui.components.ghost.gridIndexOf
+import com.github.damontecres.stashapp.ui.components.ghost.gridSlot
 import com.github.damontecres.stashapp.ui.components.playback.isBackwardButton
 import com.github.damontecres.stashapp.ui.components.playback.isForwardButton
 import com.github.damontecres.stashapp.ui.isPlayKeyUp
@@ -121,6 +126,7 @@ fun StashGridControls(
     subToggleChecked: Boolean = false,
     subToggleEnabled: Boolean = true,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    ghosts: GhostLayer? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -304,6 +310,7 @@ fun StashGridControls(
             },
             gridFocusRequester = gridFocusRequester,
             cardContext = cardContext,
+            ghosts = ghosts,
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -343,10 +350,14 @@ fun StashGrid(
     initialPosition: Int = 0,
     positionCallback: ((columns: Int, position: Int) -> Unit)? = null,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    ghosts: GhostLayer? = null,
 ) {
+    // Cells hold library items (indexes into the pager) with missing scenes mixed in
+    val positions = ghosts?.scenes?.map { it.position.coerceAtMost(pager.size) }.orEmpty()
+    val itemCount = pager.size + positions.size
     val orientation = LocalConfiguration.current.orientation
     val navigationManager = LocalGlobalContext.current.navigationManager
-    val startPosition = initialPosition.coerceIn(0, (pager.size - 1).coerceAtLeast(0))
+    val startPosition = initialPosition.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
     val columns =
         (
             uiConfig.cardSettings.columns * (ScenePresenter.CARD_WIDTH.toDouble() / pager.filter.dataType.defaultCardWidth) +
@@ -392,7 +403,7 @@ fun StashGrid(
         } else {
             val index = savedFocusedIndex
             if (DEBUG) Log.d(TAG, "savedFocusedIndex=$index")
-            if (index in 0..<pager.size) {
+            if (index in 0..<itemCount) {
                 // If this is a recomposition, but not the first
                 // focus on the restored index
                 // gridState.scrollToItem(index, -columns)
@@ -466,7 +477,7 @@ fun StashGrid(
     val jump = { jump: Int ->
         scope.launch(StashCoroutineExceptionHandler(autoToast = true)) {
             val newPosition =
-                (gridState.firstVisibleItemIndex + jump).coerceIn(0..<pager.size)
+                (gridState.firstVisibleItemIndex + jump).coerceIn(0..<itemCount)
             if (DEBUG) Log.d(TAG, "newPosition=$newPosition")
             savedFocusedIndex = newPosition
             focusOn(newPosition)
@@ -521,11 +532,13 @@ fun StashGrid(
                         return@onKeyEvent true
                     } else if (isPlayKeyUp(it)) {
                         val destination =
-                            getPlayDestinationForItem(
-                                server,
-                                pager[focusedIndex],
-                                FilterAndPosition(pager.filter, focusedIndex),
-                            )
+                            (gridSlot(positions, focusedIndex) as? GridSlot.Owned)?.let { slot ->
+                                getPlayDestinationForItem(
+                                    server,
+                                    pager[slot.index],
+                                    FilterAndPosition(pager.filter, slot.index),
+                                )
+                            }
                         return@onKeyEvent if (destination != null) {
                             navigationManager.navigate(destination)
                             true
@@ -581,7 +594,7 @@ fun StashGrid(
                             }
                         },
             ) {
-                items(pager.size) { index ->
+                items(itemCount) { index ->
                     val mod =
                         if (index == savedFocusedIndex) {
                             if (DEBUG) Log.d(TAG, "Adding firstFocus to itemClickedIndex $index")
@@ -592,7 +605,9 @@ fun StashGrid(
                         } else {
                             Modifier
                         }
-                    val item = pager[index]
+                    val slot = gridSlot(positions, index)
+                    val ownedIndex = (slot as? GridSlot.Owned)?.index
+                    val item = ownedIndex?.let { pager[it] }
                     if (!hasRequestFocusRun && requestFocus && initialPosition >= 0) {
                         // On very first composition, if parent wants to focus on the grid, do so
                         LaunchedEffect(Unit) {
@@ -608,49 +623,60 @@ fun StashGrid(
                             hasRequestFocusRun = true
                         }
                     }
-                    StashCard(
-                        modifier =
-                            mod
-                                .ifElse(index == 0, Modifier.focusRequester(zeroFocus))
-                                .onFocusChanged { focusState ->
-                                    if (DEBUG) {
-                                        Log.v(
-                                            TAG,
-                                            "$index isFocused=${focusState.isFocused}",
-                                        )
-                                    }
-                                    if (focusState.isFocused) {
-                                        // Focused, so set that up
-                                        focusOn(index)
-                                        positionCallback?.invoke(columns, index)
-                                    } else if (focusedIndex == index) {
-                                        savedFocusedIndex = index
-                                        // Was focused on this, so mark unfocused
-                                        focusedIndex = -1
-                                    }
-                                },
-                        uiConfig = uiConfig,
-                        item = item,
-                        itemOnClick = {
-                            itemOnClick.onClick(
-                                it,
-                                FilterAndPosition(filterArgs, index),
-                            )
-                        },
-                        longClicker = longClicker,
-                        getFilterAndPosition = {
-                            FilterAndPosition(
-                                filterArgs,
-                                index,
-                            )
-                        },
-                        cardContext =
-                            item?.let { cardContext?.invoke(index, item) }
-                                ?: CardContext.None,
-                    )
+                    val cellModifier =
+                        mod
+                            .ifElse(index == 0, Modifier.focusRequester(zeroFocus))
+                            .onFocusChanged { focusState ->
+                                if (DEBUG) {
+                                    Log.v(
+                                        TAG,
+                                        "$index isFocused=${focusState.isFocused}",
+                                    )
+                                }
+                                if (focusState.isFocused) {
+                                    // Focused, so set that up
+                                    focusOn(index)
+                                    positionCallback?.invoke(columns, index)
+                                } else if (focusedIndex == index) {
+                                    savedFocusedIndex = index
+                                    // Was focused on this, so mark unfocused
+                                    focusedIndex = -1
+                                }
+                            }
+                    if (slot is GridSlot.Ghost && ghosts != null) {
+                        val scene = ghosts.scenes[slot.index]
+                        GhostCard(
+                            scene = scene,
+                            uiConfig = uiConfig,
+                            onClick = { ghosts.onClick(scene) },
+                            modifier = cellModifier,
+                        )
+                    } else {
+                        StashCard(
+                            modifier = cellModifier,
+                            uiConfig = uiConfig,
+                            item = item,
+                            itemOnClick = {
+                                itemOnClick.onClick(
+                                    it,
+                                    FilterAndPosition(filterArgs, ownedIndex ?: 0),
+                                )
+                            },
+                            longClicker = longClicker,
+                            getFilterAndPosition = {
+                                FilterAndPosition(
+                                    filterArgs,
+                                    ownedIndex ?: 0,
+                                )
+                            },
+                            cardContext =
+                                item?.let { cardContext?.invoke(ownedIndex ?: 0, item) }
+                                    ?: CardContext.None,
+                        )
+                    }
                 }
             }
-            if (pager.size == 0) {
+            if (itemCount == 0) {
 //                focusedIndex = -1
                 Box(modifier = Modifier.fillMaxSize()) {
                     Text(
@@ -677,7 +703,7 @@ fun StashGrid(
                     Text(
                         modifier = Modifier.padding(4.dp),
                         color = MaterialTheme.colorScheme.onBackground,
-                        text = "$index / ${pager.size}",
+                        text = "$index / $itemCount",
                     )
                 }
             }
@@ -711,7 +737,7 @@ fun StashGrid(
                 modifier = Modifier.align(Alignment.CenterVertically),
                 letterClicked = { letter ->
                     scope.launch(StashCoroutineExceptionHandler()) {
-                        val jumpPosition = letterPosition.invoke(letter)
+                        val jumpPosition = gridIndexOf(positions, letterPosition.invoke(letter))
                         Log.d(TAG, "Alphabet jump to $jumpPosition")
                         gridState.scrollToItem(jumpPosition)
                         focusOn(jumpPosition)

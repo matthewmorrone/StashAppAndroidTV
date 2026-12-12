@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,6 +49,7 @@ import com.github.damontecres.stashapp.ui.FilterViewModel
 import com.github.damontecres.stashapp.ui.LocalGlobalContext
 import com.github.damontecres.stashapp.ui.cards.CardContext
 import com.github.damontecres.stashapp.ui.compat.isTvDevice
+import com.github.damontecres.stashapp.ui.components.ghost.GhostLayer
 import com.github.damontecres.stashapp.ui.filterArgsSaver
 import com.github.damontecres.stashapp.ui.tryRequestFocus
 import com.github.damontecres.stashapp.ui.util.OneTimeLaunchedEffect
@@ -54,6 +57,11 @@ import com.github.damontecres.stashapp.util.PageFilterKey
 import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+private val HIDDEN_TABS = setOf(TabType.GALLERIES, TabType.IMAGES, TabType.GROUPS, TabType.MARKERS)
+
+/** Whether a grid shown now should take focus on its first item */
+val LocalFocusFirstItem = compositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,28 +73,50 @@ fun TabPage(
     modifier: Modifier = Modifier,
     showTitle: Boolean = true,
 ) {
+    // Hidden on performer, studio and tag pages
+    @Suppress("NAME_SHADOWING")
+    val tabs =
+        if (dataType == DataType.PERFORMER || dataType == DataType.STUDIO || dataType == DataType.TAG) {
+            tabs.filterNot { it.type in HIDDEN_TABS }
+        } else {
+            tabs
+        }
     val context = LocalContext.current
     val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     val rememberTabKey = context.getString(R.string.pref_key_ui_remember_tab) + ".${dataType.name}"
 
+    // Performer and studio pages open on their scenes
+    val defaultTabIndex =
+        if (dataType == DataType.PERFORMER || dataType == DataType.STUDIO) {
+            tabs.indexOfFirst { it.type == TabType.SCENES }.coerceAtLeast(0)
+        } else {
+            0
+        }
     var selectedTabIndex by rememberSaveable {
         mutableIntStateOf(
             if (rememberTab) {
                 preferences.getInt(
                     rememberTabKey,
-                    0,
+                    defaultTabIndex,
                 )
             } else {
-                0
+                defaultTabIndex
             },
         )
     }
+    // Only the tab the page opened on takes focus, not ones passed over in the tab row
+    val openingTabIndex = rememberSaveable { selectedTabIndex }
+    var leftOpeningTab by rememberSaveable { mutableStateOf(false) }
+    if (selectedTabIndex != openingTabIndex) leftOpeningTab = true
+    // A remembered tab may no longer exist
+    if (tabs.isNotEmpty() && selectedTabIndex >= tabs.size) selectedTabIndex = 0
     val tabRowFocusRequester = remember { FocusRequester() }
     var showTabRowRaw by rememberSaveable { mutableStateOf(true) }
     val showTabRow by remember { derivedStateOf { showTabRowRaw } }
     val focusRequesters = remember { List(tabs.size) { FocusRequester() } }
 
     var resolvedTabIndex by remember { mutableIntStateOf(selectedTabIndex) }
+    if (tabs.isNotEmpty() && resolvedTabIndex >= tabs.size) resolvedTabIndex = 0
     LaunchedEffect(selectedTabIndex) {
         // Add a slight delay so if scrolling quickly through tabs, can skip rending the skipped tabs
         delay(200.milliseconds)
@@ -184,8 +214,10 @@ fun TabPage(
         }
         if (tabs.isNotEmpty()) {
 //            Log.i("Tabs", "resolvedTabIndex=$resolvedTabIndex")
-            tabs[resolvedTabIndex].content(this) { columns, position ->
-                showTabRowRaw = position < columns
+            CompositionLocalProvider(LocalFocusFirstItem provides !leftOpeningTab) {
+                tabs[resolvedTabIndex].content(this) { columns, position ->
+                    showTabRowRaw = position < columns
+                }
             }
         }
     }
@@ -207,6 +239,7 @@ fun createTabFunc(
     itemOnClick: ItemOnClicker<Any>,
     longClicker: LongClicker<Any>,
     composeUiConfig: ComposeUiConfig,
+    ghosts: (@Composable (FilterArgs) -> GhostLayer?)? = null,
 ): (initialFilter: FilterArgs) -> TabProvider =
     { initialFilter ->
         val name =
@@ -240,6 +273,7 @@ fun createTabFunc(
                 onFilterChange = {
                     filter = it
                 },
+                ghosts = if (initialFilter.dataType == DataType.SCENE) ghosts?.invoke(filter) else null,
             )
         }
     }
@@ -261,17 +295,19 @@ fun StashGridTab(
     subToggleChecked: Boolean = false,
     subToggleEnabled: Boolean = true,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    ghosts: GhostLayer? = null,
 ) {
     val navigationManager = LocalGlobalContext.current.navigationManager
     LaunchedEffect(server, initialFilter) {
         viewModel.setFilter(server, initialFilter, composeUiConfig.cardSettings.columns)
     }
     val pager by viewModel.pager.observeAsState()
+    val focusFirstItem = LocalFocusFirstItem.current
     pager?.let { newPager ->
         StashGridControls(
             server = server,
             pager = newPager,
-            initialPosition = -1,
+            initialPosition = if (focusFirstItem) 0 else -1,
             itemOnClick = itemOnClick,
             longClicker = longClicker,
             filterUiMode = FilterUiMode.CREATE_FILTER,
@@ -292,8 +328,9 @@ fun StashGridTab(
             onSubToggleCheck = onSubToggleCheck,
             subToggleChecked = subToggleChecked,
             subToggleEnabled = subToggleEnabled,
-            requestFocus = false,
+            requestFocus = focusFirstItem,
             cardContext = cardContext,
+            ghosts = ghosts,
         )
     }
 }
